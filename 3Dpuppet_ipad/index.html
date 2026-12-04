@@ -1,4 +1,6 @@
-<!DOCTYPE html><html lang="zh-TW"><head>
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -6,13 +8,14 @@
   <meta name="apple-mobile-web-app-title" content="3D木偶" />
   <link rel="manifest" href="./manifest.json" />
 
-  <title>3D 人偶觸控調整</title>
+  <title>3D 人偶觸控強化版（木偶 / Q版切換）</title>
   <style>
     * {
       touch-action: none;
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
+      box-sizing: border-box;
     }
     body {
       margin: 0;
@@ -20,59 +23,93 @@
       background: #181818;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    #hud {
+    /* 頂部浮動操作列（支援自動換行適應平板/手機） */
+    #top-bar {
       position: absolute;
-      top: env(safe-area-inset-top, 16px);
-      left: 16px;
-      background: rgba(25, 25, 25, 0.92);
-      color: #fff;
-      padding: 14px;
+      top: env(safe-area-inset-top, 14px);
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 100;
+      pointer-events: none;
+    }
+    .panel {
+      background: rgba(26, 26, 26, 0.92);
+      border: 1px solid #444;
       border-radius: 12px;
-      font-size: 13px;
+      padding: 6px 8px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.5);
-      border: 1px solid #3a3a3a;
-      z-index: 10;
-      line-height: 1.5;
-      max-width: 290px;
-    }
-    .badge {
-      color: #00ffcc;
-      font-weight: bold;
-    }
-    .mode-group {
+      color: #fff;
+      pointer-events: auto;
       display: flex;
       gap: 6px;
-      margin-top: 10px;
     }
-    .mode-btn {
-      flex: 1;
-      padding: 8px 4px;
-      background: #333;
-      color: #bbb;
+    .mode-btn, .model-btn, .action-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
       border: 1px solid #555;
-      border-radius: 6px;
+      background: #2a2a2a;
+      color: #bbb;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
-      font-size: 12px;
-      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 44px;
+      white-space: nowrap;
     }
-    .mode-btn.active {
-      background: #00d4aa;
-      color: #181818;
-      border-color: #00d4aa;
+    .mode-btn.active-pose {
+      background: #007acc;
+      color: #fff;
+      border-color: #38a9ff;
+    }
+    .mode-btn.active-rotate {
+      background: #6f42c1;
+      color: #fff;
+      border-color: #9d72e8;
+    }
+    .mode-btn.active-pan {
+      background: #20c997;
+      color: #fff;
+      border-color: #5ce0b8;
+    }
+    .model-btn.active-model {
+      background: #e67e22;
+      color: #fff;
+      border-color: #f39c12;
     }
     .action-btn {
-      margin-top: 8px;
-      width: 100%;
-      padding: 7px;
-      background: #444;
-      color: #fff;
-      border: 1px solid #666;
-      border-radius: 6px;
-      cursor: pointer;
+      background: #333;
+      color: #ddd;
       font-size: 12px;
     }
     .action-btn:active {
-      background: #666;
+      background: #555;
+    }
+    /* 底部狀態提示 */
+    #status-bar {
+      position: absolute;
+      bottom: env(safe-area-inset-bottom, 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 20, 20, 0.85);
+      border: 1px solid #3a3a3a;
+      border-radius: 20px;
+      padding: 6px 16px;
+      font-size: 12px;
+      color: #ccc;
+      z-index: 100;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .highlight {
+      color: #00ffcc;
+      font-weight: bold;
     }
   </style>
   <script type="importmap">
@@ -82,24 +119,32 @@
         "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
     }
-  </script></head><body>
-  <div id="hud">
-    <div><strong>📱 iPad 觸控木偶人</strong></div>
-    <div style="margin-top: 4px;">目前選中：<span id="currentPart" class="badge">無</span></div>
-    
-    <!-- 模式切換按鈕區 -->
-    <div class="mode-group">
-      <button id="modeBone" class="mode-btn active">🦴 調整關節</button>
-      <button id="modeRotateView" class="mode-btn">🔄 旋轉視角</button>
-      <button id="modePanView" class="mode-btn">✋ 平移視角</button>
+  </script>
+</head>
+<body>
+  <div id="top-bar">
+    <!-- 操作模式切換 -->
+    <div class="panel">
+      <button id="btnPose" class="mode-btn active-pose">🦴 擺動作</button>
+      <button id="btnRotate" class="mode-btn">🔄 轉視角</button>
+      <button id="btnPan" class="mode-btn">✋ 平移畫面</button>
     </div>
 
-    <div id="gestureHint" style="color: #aaa; font-size: 11px; margin-top: 8px;">
-      👉 <strong>單指</strong>：拖動關節<br>
-      ✌️ <strong>雙指</strong>：旋轉/縮放 | 🖐️ <strong>三指</strong>：平移視角
+    <!-- 外觀比例切換 -->
+    <div class="panel">
+      <button id="btnModelXbot" class="model-btn active-model">🧍 木偶</button>
+      <button id="btnModelChibi" class="model-btn">🧸 Q版人偶</button>
     </div>
 
-    <button id="resetPoseBtn" class="action-btn">重置站姿</button>
+    <!-- 快捷重置 -->
+    <div class="panel">
+      <button id="btnResetView" class="action-btn">🎯 視角回正</button>
+      <button id="btnResetPose" class="action-btn">↺ 初始站姿</button>
+    </div>
+  </div>
+
+  <div id="status-bar">
+    外觀：<span id="txtModel" class="highlight">標準木偶</span> ｜ 模式：<span id="txtMode" class="highlight">擺動作</span> ｜ 部位：<span id="txtPart" class="highlight">無</span>
   </div>
 
   <script type="module">
@@ -110,7 +155,7 @@
 
     // 1. 初始化場景
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x181818);
+    scene.background = new THREE.Color(0x161616);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 1.4, 3.0);
@@ -120,41 +165,25 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.GridHelper(10, 20, 0x444444, 0x282828));
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+    scene.add(new THREE.GridHelper(10, 20, 0x444444, 0x242424));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x333333, 2.2));
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
     dirLight.position.set(3, 8, 4);
     scene.add(dirLight);
 
-    // 2. 控制器配置
+    // 2. 相機與旋轉環控制器
     const orbit = new OrbitControls(camera, renderer.domElement);
     orbit.target.set(0, 1.0, 0);
     orbit.enableDamping = true;
-    orbit.dampingFactor = 0.05;
-    orbit.enablePan = true; // 開啟平移功能
-
-    // 預設手勢配置（保留三指平移支援）
-    function applyOrbitMode(mode) {
-      if (mode === 'bone') {
-        orbit.touches = {
-          ONE: null, // 單指留給關節拖動
-          TWO: THREE.TOUCH.DOLLY_ROTATE, // 雙指旋轉/縮放
-        };
-      } else if (mode === 'rotate') {
-        orbit.touches = {
-          ONE: THREE.TOUCH.ROTATE, // 單指直接轉動視角
-          TWO: THREE.TOUCH.DOLLY_PAN
-        };
-      } else if (mode === 'pan') {
-        orbit.touches = {
-          ONE: THREE.TOUCH.PAN, // 單指直接平移視角
-          TWO: THREE.TOUCH.DOLLY_ROTATE
-        };
-      }
-      orbit.update();
-    }
-    applyOrbitMode('bone');
+    orbit.dampingFactor = 0.08;
+    orbit.enablePan = true;
+    orbit.screenSpacePanning = true;
+    orbit.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN
+    };
 
     const transform = new TransformControls(camera, renderer.domElement);
     transform.setMode('rotate');
@@ -165,81 +194,55 @@
       orbit.enabled = !e.value;
     });
 
-    // 3. 模式狀態管理
-    let currentMode = 'bone'; // 'bone' | 'rotate' | 'pan'
-    const btnBone = document.getElementById('modeBone');
-    const btnRotate = document.getElementById('modeRotateView');
-    const btnPan = document.getElementById('modePanView');
-    const hintEl = document.getElementById('gestureHint');
-
-    function switchMode(newMode) {
-      currentMode = newMode;
-      btnBone.classList.toggle('active', newMode === 'bone');
-      btnRotate.classList.toggle('active', newMode === 'rotate');
-      btnPan.classList.toggle('active', newMode === 'pan');
-
-      applyOrbitMode(newMode);
-
-      if (newMode === 'bone') {
-        hintEl.innerHTML = '👉 <strong>單指</strong>：拖動關節<br>✌️ <strong>雙指</strong>：旋轉/縮放 | 🖐️ <strong>三指</strong>：平移視角';
-      } else if (newMode === 'rotate') {
-        hintEl.innerHTML = '👉 <strong>單指</strong>：旋轉視角<br>✌️ <strong>雙指</strong>：縮放視角';
-        selectBone(null); // 離開關節模式時取消選取
-      } else if (newMode === 'pan') {
-        hintEl.innerHTML = '👉 <strong>單指</strong>：平移視角 (移動畫面)<br>✌️ <strong>雙指</strong>：旋轉/縮放';
-        selectBone(null);
-      }
-    }
-
-    btnBone.addEventListener('click', () => switchMode('bone'));
-    btnRotate.addEventListener('click', () => switchMode('rotate'));
-    btnPan.addEventListener('click', () => switchMode('pan'));
-
-    // 4. 中文名稱對照表
+    // 3. 中文名稱字典
     function toChineseName(name) {
       const n = name.toLowerCase();
       if (n.includes('head')) return '頭部';
       if (n.includes('neck')) return '頸部';
-      if (n.includes('spine2') || n.includes('chest')) return '胸部 / 上身';
+      if (n.includes('spine2') || n.includes('chest')) return '上胸';
       if (n.includes('spine1')) return '腹部';
-      if (n.includes('spine')) return '腰部 / 脊椎';
+      if (n.includes('spine')) return '脊椎';
       if (n.includes('hips') || n.includes('pelvis')) return '骨盆';
 
       const isLeft = n.includes('left') || n.endsWith('_l') || n.includes('.l');
       const isRight = n.includes('right') || n.endsWith('_r') || n.includes('.r');
-      const prefix = isLeft ? '左' : isRight ? '右' : '';
+      const p = isLeft ? '左' : isRight ? '右' : '';
 
-      if (n.includes('shoulder')) return prefix + '肩膀';
-      if (n.includes('forearm') || n.includes('elbow')) return prefix + '手肘（前臂）';
-      if (n.includes('arm')) return prefix + '手臂（上臂）';
-      if (n.includes('hand') || n.includes('wrist')) return prefix + '手掌';
-      if (n.includes('upleg') || n.includes('thigh')) return prefix + '大腿';
-      if (n.includes('leg') || n.includes('knee') || n.includes('calf')) return prefix + '膝蓋（小腿）';
-      if (n.includes('foot') || n.includes('ankle') || n.includes('toe')) return prefix + '腳掌';
+      if (n.includes('shoulder')) return p + '肩膀';
+      if (n.includes('forearm') || n.includes('elbow')) return p + '手肘（前臂）';
+      if (n.includes('arm')) return p + '肩膀（上臂）';
+      if (n.includes('hand') || n.includes('wrist')) return p + '手掌';
+      if (n.includes('upleg') || n.includes('thigh')) return p + '大腿';
+      if (n.includes('leg') || n.includes('knee') || n.includes('calf')) return p + '膝蓋（小腿）';
+      if (n.includes('foot') || n.includes('ankle') || n.includes('toe')) return p + '腳掌';
 
       return name;
     }
 
-    // 5. 模型載入與關節判定球
-    const loader = new GLTFLoader();
-    const MODEL_URL = 'https://threejs.org/examples/models/gltf/Xbot.glb';
-
-    const pickableJoints = [];
-    const defaultRotations = new Map();
-    let loadedModel = null;
+    // 4. 雙模型資料管理
+    const models = {
+      xbot: { group: null, joints: [], defaultRots: new Map() },
+      chibi: { group: null, joints: [], defaultRots: new Map() }
+    };
+    let activeModelKey = 'xbot';
     let selectedBone = null;
-    const currentPartEl = document.getElementById('currentPart');
 
-    loader.load(MODEL_URL, (gltf) => {
-      loadedModel = gltf.scene;
-      scene.add(loadedModel);
+    const txtModel = document.getElementById('txtModel');
+    const txtMode = document.getElementById('txtMode');
+    const txtPart = document.getElementById('txtPart');
 
-      const sphereGeo = new THREE.SphereGeometry(0.07, 12, 12);
+    // 4A. 載入標準木偶 (Xbot.glb)
+    const loader = new GLTFLoader();
+    loader.load('https://threejs.org/examples/models/gltf/Xbot.glb', (gltf) => {
+      const model = gltf.scene;
+      models.xbot.group = model;
+      model.visible = (activeModelKey === 'xbot');
+      scene.add(model);
 
-      loadedModel.traverse((child) => {
+      const sphereGeo = new THREE.SphereGeometry(0.065, 12, 12);
+      model.traverse((child) => {
         if (child.isBone) {
-          defaultRotations.set(child, child.rotation.clone());
-
+          models.xbot.defaultRots.set(child, child.rotation.clone());
           const chName = toChineseName(child.name);
           const isFinger = /thumb|index|middle|ring|pinky/i.test(child.name);
 
@@ -253,29 +256,270 @@
                 depthTest: false
               })
             );
-            jointMesh.userData = {
-              bone: child,
-              chineseName: chName
-            };
+            jointMesh.userData = { bone: child, chineseName: chName };
             child.add(jointMesh);
-            pickableJoints.push(jointMesh);
+            models.xbot.joints.push(jointMesh);
           }
         }
       });
     });
 
-    function selectBone(bone, name) {
-      selectedBone = bone;
-      if (bone) {
-        transform.attach(bone);
-        currentPartEl.textContent = name || toChineseName(bone.name);
+    // 4B. 建構 Q版人偶（約 2.8 頭身繪圖人偶）
+    function buildChibiMannequin() {
+      const root = new THREE.Group();
+      const joints = [];
+      const defaultRots = new Map();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0xeedcc8,
+        roughness: 0.58,
+        metalness: 0.04
+      });
+      const guideMat = new THREE.MeshBasicMaterial({
+        color: 0x4a4a4a,
+        transparent: true,
+        opacity: 0.45
+      });
+      const hitGeo = new THREE.SphereGeometry(0.068, 12, 12);
+
+      function makeBone(name, chineseName, parent, x, y, z, rotZ = 0) {
+        const bone = new THREE.Bone();
+        bone.name = name;
+        bone.position.set(x, y, z);
+        if (rotZ !== 0) bone.rotation.z = rotZ;
+        parent.add(bone);
+        defaultRots.set(bone, bone.rotation.clone());
+
+        const hitSphere = new THREE.Mesh(
+          hitGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0x00d4aa,
+            transparent: true,
+            opacity: 0.4,
+            depthTest: false
+          })
+        );
+        hitSphere.userData = { bone, chineseName };
+        bone.add(hitSphere);
+        joints.push(hitSphere);
+        return bone;
+      }
+
+      // 骨盆與脊椎
+      const hips = makeBone('Hips', '骨盆', root, 0, 0.45, 0);
+      const pelvisMesh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 16), bodyMat);
+      pelvisMesh.scale.set(1.1, 0.72, 0.85);
+      pelvisMesh.position.set(0, 0.02, 0);
+      hips.add(pelvisMesh);
+
+      const spine = makeBone('Spine', '脊椎', hips, 0, 0.09, 0);
+      const waistMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.10, 16), bodyMat);
+      waistMesh.position.set(0, 0.04, 0);
+      spine.add(waistMesh);
+
+      const spine2 = makeBone('Spine2', '上胸', spine, 0, 0.09, 0);
+      const chestMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.08, 8, 16), bodyMat);
+      chestMesh.scale.set(1.1, 1.0, 0.82);
+      chestMesh.position.set(0, 0.08, 0);
+      spine2.add(chestMesh);
+
+      // 頸部與大頭（附帶五官十字基準線）
+      const neck = makeBone('Neck', '頸部', spine2, 0, 0.16, 0);
+      const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.06, 12), bodyMat);
+      neckMesh.position.set(0, 0.02, 0);
+      neck.add(neckMesh);
+
+      const head = makeBone('Head', '頭部', neck, 0, 0.04, 0);
+      const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 24), bodyMat);
+      headMesh.scale.set(1.06, 1.0, 0.98);
+      headMesh.position.set(0, 0.21, 0);
+      head.add(headMesh);
+
+      // 雙耳標記（輔助辨識頭部朝向）
+      [-0.22, 0.22].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), bodyMat);
+        ear.scale.set(0.65, 1.0, 0.8);
+        ear.position.set(ex, 0.20, 0);
+        head.add(ear);
+      });
+
+      // 眼線與中線十字輔助線
+      const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.0035, 8, 48), guideMat);
+      eyeRing.rotation.x = Math.PI / 2;
+      eyeRing.scale.set(1.06, 0.98, 1);
+      eyeRing.position.set(0, 0.19, 0);
+      head.add(eyeRing);
+
+      const centerRing = new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.0035, 8, 48), guideMat);
+      centerRing.rotation.y = Math.PI / 2;
+      centerRing.scale.set(0.98, 1.0, 1);
+      centerRing.position.set(0, 0.21, 0);
+      head.add(centerRing);
+
+      // 左手（自然微垂 A-pose）
+      const leftArm = makeBone('LeftArm', '左肩膀（上臂）', spine2, 0.14, 0.12, 0, -0.55);
+      const lUpperMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.08, 8, 12), bodyMat);
+      lUpperMesh.rotation.z = Math.PI / 2;
+      lUpperMesh.position.set(0.075, 0, 0);
+      leftArm.add(lUpperMesh);
+
+      const leftForeArm = makeBone('LeftForeArm', '左手肘（前臂）', leftArm, 0.15, 0, 0);
+      const lForeMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.07, 8, 12), bodyMat);
+      lForeMesh.rotation.z = Math.PI / 2;
+      lForeMesh.position.set(0.07, 0, 0);
+      leftForeArm.add(lForeMesh);
+
+      const leftHand = makeBone('LeftHand', '左手掌', leftForeArm, 0.14, 0, 0);
+      const lHandMesh = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), bodyMat);
+      lHandMesh.scale.set(1.1, 0.85, 0.75);
+      lHandMesh.position.set(0.035, 0, 0);
+      leftHand.add(lHandMesh);
+
+      // 右手
+      const rightArm = makeBone('RightArm', '右肩膀（上臂）', spine2, -0.14, 0.12, 0, 0.55);
+      const rUpperMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.08, 8, 12), bodyMat);
+      rUpperMesh.rotation.z = Math.PI / 2;
+      rUpperMesh.position.set(-0.075, 0, 0);
+      rightArm.add(rUpperMesh);
+
+      const rightForeArm = makeBone('RightForeArm', '右手肘（前臂）', rightArm, -0.15, 0, 0);
+      const rForeMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.07, 8, 12), bodyMat);
+      rForeMesh.rotation.z = Math.PI / 2;
+      rForeMesh.position.set(-0.07, 0, 0);
+      rightForeArm.add(rForeMesh);
+
+      const rightHand = makeBone('RightHand', '右手掌', rightForeArm, -0.14, 0, 0);
+      const rHandMesh = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), bodyMat);
+      rHandMesh.scale.set(1.1, 0.85, 0.75);
+      rHandMesh.position.set(-0.035, 0, 0);
+      rightHand.add(rHandMesh);
+
+      // 左腿
+      const leftUpLeg = makeBone('LeftUpLeg', '左大腿', hips, 0.085, 0, 0);
+      const lThighMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.10, 8, 12), bodyMat);
+      lThighMesh.position.set(0, -0.10, 0);
+      leftUpLeg.add(lThighMesh);
+
+      const leftLeg = makeBone('LeftLeg', '左膝蓋（小腿）', leftUpLeg, 0, -0.20, 0);
+      const lShinMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.09, 8, 12), bodyMat);
+      lShinMesh.position.set(0, -0.09, 0);
+      leftLeg.add(lShinMesh);
+
+      const leftFoot = makeBone('LeftFoot', '左腳掌', leftLeg, 0, -0.18, 0);
+      const lFootMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.07, 8, 12), bodyMat);
+      lFootMesh.rotation.x = Math.PI / 2;
+      lFootMesh.position.set(0, -0.025, 0.035);
+      leftFoot.add(lFootMesh);
+
+      // 右腿
+      const rightUpLeg = makeBone('RightUpLeg', '右大腿', hips, -0.085, 0, 0);
+      const rThighMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.10, 8, 12), bodyMat);
+      rThighMesh.position.set(0, -0.10, 0);
+      rightUpLeg.add(rThighMesh);
+
+      const rightLeg = makeBone('RightLeg', '右膝蓋（小腿）', rightUpLeg, 0, -0.20, 0);
+      const rShinMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.09, 8, 12), bodyMat);
+      rShinMesh.position.set(0, -0.09, 0);
+      rightLeg.add(rShinMesh);
+
+      const rightFoot = makeBone('RightFoot', '右腳掌', rightLeg, 0, -0.18, 0);
+      const rFootMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.07, 8, 12), bodyMat);
+      rFootMesh.rotation.x = Math.PI / 2;
+      rFootMesh.position.set(0, -0.025, 0.035);
+      rightFoot.add(rFootMesh);
+
+      return { group: root, joints, defaultRots };
+    }
+
+    const chibiData = buildChibiMannequin();
+    models.chibi = chibiData;
+    chibiData.group.visible = false;
+    scene.add(chibiData.group);
+
+    // 5. 外觀切換邏輯
+    const btnModelXbot = document.getElementById('btnModelXbot');
+    const btnModelChibi = document.getElementById('btnModelChibi');
+
+    function resetViewForModel(key) {
+      if (key === 'chibi') {
+        camera.position.set(0, 0.95, 2.2);
+        orbit.target.set(0, 0.65, 0);
       } else {
-        transform.detach();
-        currentPartEl.textContent = '無';
+        camera.position.set(0, 1.4, 3.0);
+        orbit.target.set(0, 1.0, 0);
+      }
+      orbit.update();
+    }
+
+    function setModelType(key) {
+      activeModelKey = key;
+      selectBone(null);
+
+      if (models.xbot.group) models.xbot.group.visible = (key === 'xbot');
+      if (models.chibi.group) models.chibi.group.visible = (key === 'chibi');
+
+      btnModelXbot.className = 'model-btn' + (key === 'xbot' ? ' active-model' : '');
+      btnModelChibi.className = 'model-btn' + (key === 'chibi' ? ' active-model' : '');
+      txtModel.textContent = (key === 'xbot' ? '標準木偶' : 'Q版人偶');
+
+      resetViewForModel(key);
+    }
+
+    btnModelXbot.addEventListener('click', () => setModelType('xbot'));
+    btnModelChibi.addEventListener('click', () => setModelType('chibi'));
+
+    // 6. 操作模式切換邏輯
+    let currentMode = 'pose';
+    const btnPose = document.getElementById('btnPose');
+    const btnRotate = document.getElementById('btnRotate');
+    const btnPan = document.getElementById('btnPan');
+
+    function setMode(mode) {
+      currentMode = mode;
+      btnPose.className = 'mode-btn' + (mode === 'pose' ? ' active-pose' : '');
+      btnRotate.className = 'mode-btn' + (mode === 'rotate' ? ' active-rotate' : '');
+      btnPan.className = 'mode-btn' + (mode === 'pan' ? ' active-pan' : '');
+
+      if (mode === 'pose') {
+        txtMode.textContent = '擺動作';
+        orbit.enabled = true;
+        orbit.touches.ONE = null;
+        orbit.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+        transform.visible = true;
+      } else if (mode === 'rotate') {
+        txtMode.textContent = '轉視角';
+        orbit.enabled = true;
+        orbit.touches.ONE = THREE.TOUCH.ROTATE;
+        orbit.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+        transform.visible = false;
+        selectBone(null);
+      } else if (mode === 'pan') {
+        txtMode.textContent = '平移畫面';
+        orbit.enabled = true;
+        orbit.touches.ONE = THREE.TOUCH.PAN;
+        orbit.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+        transform.visible = false;
+        selectBone(null);
       }
     }
 
-    // 6. 觸控拖曳邏輯
+    btnPose.addEventListener('click', () => setMode('pose'));
+    btnRotate.addEventListener('click', () => setMode('rotate'));
+    btnPan.addEventListener('click', () => setMode('pan'));
+    setMode('pose');
+
+    function selectBone(bone, name) {
+      selectedBone = bone;
+      if (bone && currentMode === 'pose') {
+        transform.attach(bone);
+        txtPart.textContent = name || toChineseName(bone.name);
+      } else {
+        transform.detach();
+        txtPart.textContent = '無';
+      }
+    }
+
+    // 7. 關節觸控拖曳
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     let isDraggingBone = false;
@@ -283,17 +527,18 @@
     let lastY = 0;
 
     window.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('#hud')) return;
+      if (e.target.closest('#top-bar')) return;
       if (transform.dragging) return;
+      if (currentMode !== 'pose') return;
 
-      // 若非關節模式，直接交由 OrbitControls 處理視角
-      if (currentMode !== 'bone') return;
+      const currentData = models[activeModelKey];
+      if (!currentData.group) return;
 
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
       raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObjects([...pickableJoints, loadedModel], true);
+      const hits = raycaster.intersectObjects([...currentData.joints, currentData.group], true);
 
       if (hits.length > 0) {
         let bone = null;
@@ -303,11 +548,11 @@
         if (sphereHit) {
           bone = sphereHit.object.userData.bone;
           name = sphereHit.object.userData.chineseName;
-        } else if (loadedModel) {
+        } else {
           const pt = hits[0].point;
           let minD = Infinity;
           const tempV = new THREE.Vector3();
-          for (const jm of pickableJoints) {
+          for (const jm of currentData.joints) {
             jm.getWorldPosition(tempV);
             const d = tempV.distanceTo(pt);
             if (d < minD) {
@@ -329,7 +574,7 @@
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (currentMode === 'bone' && isDraggingBone && selectedBone) {
+      if (isDraggingBone && selectedBone && currentMode === 'pose') {
         const deltaX = e.clientX - lastX;
         const deltaY = e.clientY - lastY;
 
@@ -345,17 +590,25 @@
     });
 
     window.addEventListener('pointerup', () => {
-      isDraggingBone = false;
-      orbit.enabled = true;
+      if (isDraggingBone) {
+        isDraggingBone = false;
+        orbit.enabled = true;
+      }
     });
 
-    document.getElementById('resetPoseBtn').addEventListener('click', () => {
-      defaultRotations.forEach((rot, bone) => {
+    // 重置按鈕
+    document.getElementById('btnResetView').addEventListener('click', () => {
+      resetViewForModel(activeModelKey);
+    });
+
+    document.getElementById('btnResetPose').addEventListener('click', () => {
+      models[activeModelKey].defaultRots.forEach((rot, bone) => {
         bone.rotation.copy(rot);
       });
       selectBone(null);
     });
 
+    // 視窗縮放
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -366,4 +619,6 @@
       orbit.update();
       renderer.render(scene, camera);
     });
-  </script></body></html>
+  </script>
+</body>
+</html>
